@@ -10,5 +10,7 @@ pydantic
 python-dotenv
 requests
 PyJWT
+python-jose[cryptography]
 passlib[bcrypt]
 python-multipart
+pypdf

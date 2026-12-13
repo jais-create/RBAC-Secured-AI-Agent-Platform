@@ -1,0 +1,10 @@
+venv/
+.env
+__pycache__/
+*.pyc
+demo_embeddings.db
+temp_pdf.pdf
+temp_docx.docx
+temp_txt.txt
+temp_csv.csv
+temp_xlsx.xlsx

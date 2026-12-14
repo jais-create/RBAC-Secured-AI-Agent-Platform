@@ -29,247 +29,99 @@
       min-height: 100vh;
       line-height: 1.5;
     }
-    .container {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 28px 20px 56px;
-    }
+    .container { max-width: 1140px; margin: 0 auto; padding: 26px 20px 56px; }
     header {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 16px;
-      padding-bottom: 20px;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 24px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;
+      padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 20px;
     }
-    .title-group h1 {
-      margin: 0;
-      font-size: 1.65rem;
-      letter-spacing: -0.02em;
-    }
-    .title-group p {
-      margin: 4px 0 0;
-      color: var(--muted);
-      font-size: 0.94rem;
-    }
-    .header-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-    }
+    .title-group h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.02em; }
+    .title-group p { margin: 4px 0 0; color: var(--muted); font-size: 0.92rem; }
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      color: var(--text);
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+      font-size: 0.8rem; background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
     }
-    .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--green);
-    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
     .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 9px 15px;
-      border-radius: 8px;
-      border: 1px solid transparent;
-      font-size: 0.88rem;
-      font-weight: 600;
-      cursor: pointer;
-      text-decoration: none;
-      transition: 0.15s ease;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 14px;
+      border-radius: 8px; border: 1px solid transparent; font-size: 0.86rem; font-weight: 600;
+      cursor: pointer; text-decoration: none; transition: 0.15s ease;
     }
-    .btn-primary {
-      background: var(--primary);
-      color: #fff;
-    }
+    .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:hover { background: var(--primary-hover); }
-    .btn-outline {
-      background: transparent;
-      border-color: var(--border);
-      color: var(--text);
-    }
+    .btn-outline { background: transparent; border-color: var(--border); color: var(--text); }
     .btn-outline:hover { background: var(--panel-2); }
-    .btn-danger {
-      background: rgba(239, 68, 68, 0.14);
-      border-color: rgba(239, 68, 68, 0.4);
-      color: #fca5a5;
-    }
+    .btn-danger { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
     .btn-danger:hover { background: rgba(239, 68, 68, 0.25); }
+    .btn-purple { background: rgba(139, 92, 246, 0.2); border-color: rgba(139, 92, 246, 0.5); color: #ddd6fe; }
+    .btn-purple:hover { background: rgba(139, 92, 246, 0.32); }
 
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-      gap: 20px;
-      margin-bottom: 20px;
-    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; margin-bottom: 20px; }
     .card {
-      background: rgba(17, 24, 39, 0.9);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 20px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+      background: rgba(17, 24, 39, 0.92); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 20px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28); margin-bottom: 20px;
     }
-    .card h2 {
-      margin: 0 0 6px;
-      font-size: 1.08rem;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .card-sub {
-      margin: 0 0 16px;
-      color: var(--muted);
-      font-size: 0.86rem;
-    }
-    .role-buttons {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin-bottom: 14px;
-    }
+    .grid .card { margin-bottom: 0; }
+    .card h2 { margin: 0 0 6px; font-size: 1.06rem; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .card-sub { margin: 0 0 14px; color: var(--muted); font-size: 0.85rem; }
+
+    .role-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
     .role-btn {
-      padding: 10px 8px;
-      border-radius: 9px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      cursor: pointer;
-      text-align: left;
-      transition: 0.15s ease;
+      padding: 10px 8px; border-radius: 9px; background: var(--panel-2); border: 1px solid var(--border);
+      color: var(--text); cursor: pointer; text-align: left; transition: 0.15s ease;
     }
     .role-btn:hover { border-color: var(--primary); }
-    .role-btn.active {
-      border-color: var(--primary);
-      background: rgba(59, 130, 246, 0.18);
-    }
+    .role-btn.active { border-color: var(--primary); background: rgba(59, 130, 246, 0.18); }
     .role-btn strong { display: block; font-size: 0.92rem; }
-    .role-btn span { font-size: 0.76rem; color: var(--muted); }
+    .role-btn span { font-size: 0.75rem; color: var(--muted); }
 
-    .auth-status {
-      background: #0f172a;
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 12px;
-      font-size: 0.84rem;
-    }
-    .badge {
-      display: inline-block;
-      padding: 2px 9px;
-      border-radius: 999px;
-      font-size: 0.75rem;
-      font-weight: 700;
-      text-transform: uppercase;
-    }
+    .auth-status { background: #0f172a; border: 1px solid var(--border); border-radius: 9px; padding: 12px; font-size: 0.84rem; }
+    .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
     .badge-none { background: rgba(148, 163, 184, 0.2); color: var(--muted); }
     .badge-guest { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
     .badge-user { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
     .badge-admin { background: rgba(139, 92, 246, 0.25); color: #c4b5fd; }
 
     .jwt-box {
-      margin-top: 8px;
-      font-family: Consolas, monospace;
-      font-size: 0.76rem;
-      color: #cbd5e1;
-      background: #020617;
-      padding: 8px 10px;
-      border-radius: 6px;
-      overflow-x: auto;
-      white-space: pre-wrap;
-      word-break: break-all;
+      margin-top: 8px; font-family: Consolas, monospace; font-size: 0.76rem; color: #cbd5e1;
+      background: #020617; padding: 8px 10px; border-radius: 6px; overflow-x: auto; white-space: pre-wrap; word-break: break-all;
     }
 
     .upload-zone {
-      border: 2px dashed var(--border);
-      border-radius: 10px;
-      padding: 18px;
-      text-align: center;
-      background: rgba(15, 23, 42, 0.6);
-      margin-bottom: 14px;
+      border: 2px dashed var(--border); border-radius: 10px; padding: 16px; text-align: center;
+      background: rgba(15, 23, 42, 0.6); margin-bottom: 12px;
     }
-    .upload-zone input[type="file"] {
-      width: 100%;
-      color: var(--muted);
-      font-size: 0.86rem;
-    }
-    .pipeline {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 6px;
-      margin: 14px 0;
-    }
+    .upload-zone input[type="file"] { width: 100%; color: var(--muted); font-size: 0.86rem; }
+    .pipeline { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 12px 0; }
     .pipe-step {
-      background: #0f172a;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 6px;
-      text-align: center;
-      font-size: 0.73rem;
-      color: var(--muted);
+      background: #0f172a; border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 6px; text-align: center; font-size: 0.72rem; color: var(--muted);
     }
-    .pipe-step.ok {
-      border-color: rgba(16, 185, 129, 0.6);
-      background: rgba(16, 185, 129, 0.14);
-      color: #a7f3d0;
-    }
-    .pipe-step.err {
-      border-color: rgba(239, 68, 68, 0.6);
-      background: rgba(239, 68, 68, 0.16);
-      color: #fecaca;
-    }
+    .pipe-step.ok { border-color: rgba(16, 185, 129, 0.6); background: rgba(16, 185, 129, 0.14); color: #a7f3d0; }
+    .pipe-step.err { border-color: rgba(239, 68, 68, 0.6); background: rgba(239, 68, 68, 0.16); color: #fecaca; }
 
     .response-box {
-      border-radius: 9px;
-      padding: 12px;
-      font-size: 0.84rem;
-      background: #0f172a;
-      border: 1px solid var(--border);
-      min-height: 62px;
-      white-space: pre-wrap;
-      word-break: break-word;
+      border-radius: 9px; padding: 12px; font-size: 0.83rem; background: #0f172a;
+      border: 1px solid var(--border); min-height: 58px; white-space: pre-wrap; word-break: break-word;
     }
     .response-box.ok { border-color: rgba(16, 185, 129, 0.5); }
     .response-box.err { border-color: rgba(239, 68, 68, 0.5); }
 
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.84rem;
+    .input-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .text-input {
+      flex: 1; min-width: 240px; padding: 10px 12px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text); font-size: 0.9rem;
     }
-    th, td {
-      text-align: left;
-      padding: 10px 10px;
-      border-bottom: 1px solid var(--border);
-      vertical-align: top;
-    }
-    th {
-      color: var(--muted);
-      font-weight: 600;
-      font-size: 0.78rem;
-      text-transform: uppercase;
-    }
-    .mono {
-      font-family: Consolas, monospace;
-      font-size: 0.77rem;
-      color: #93c5fd;
-    }
-    .row-actions {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      flex-wrap: wrap;
+    .tab-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; }
+    .mono { font-family: Consolas, monospace; font-size: 0.77rem; color: #93c5fd; }
+    .row-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .domain-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .domain-item {
+      background: #0f172a; border: 1px solid var(--border); border-radius: 9px; padding: 12px;
     }
     @media (max-width: 680px) {
       .role-buttons { grid-template-columns: 1fr; }
@@ -282,7 +134,7 @@
     <header>
       <div class="title-group">
         <h1>RBAC-Secured AI Agent Platform</h1>
-        <p>FastAPI + Role-Based Access Control + Document Chunking &amp; Vector Embeddings</p>
+        <p>Reusable JWT Access Control + Document Embeddings &amp; Semantic Predictions (FastAPI)</p>
       </div>
       <div class="header-actions">
         <span class="pill"><span class="dot"></span><span id="backendStatus">Checking server...</span></span>
@@ -297,7 +149,7 @@
           <span>1. Role-Based Login (JWT Auth)</span>
           <span id="roleBadge" class="badge badge-none">Not Logged In</span>
         </h2>
-        <p class="card-sub">Switch roles to test who is allowed to ingest documents into the AI vector store.</p>
+        <p class="card-sub">Switch roles to control access across document uploads, AI predictions, and connected apps.</p>
 
         <div class="role-buttons">
           <button class="role-btn" onclick="loginDemo('guest', 'guest123', this)">
@@ -316,7 +168,7 @@
 
         <div class="row-actions" style="margin-bottom: 12px;">
           <button class="btn btn-danger" onclick="logoutDemo()">Logout (Test 401)</button>
-          <span style="color: var(--muted); font-size: 0.8rem;">Uses <code>POST /token</code></span>
+          <button class="btn btn-outline" onclick="checkVerifyApi()">Test /verify API</button>
         </div>
 
         <div class="auth-status">
@@ -328,12 +180,12 @@
       <!-- Card 2: Document Ingestion & Embeddings -->
       <section class="card">
         <h2><span>2. Document Ingestion &amp; Embeddings</span></h2>
-        <p class="card-sub">Uploads a document to <code>POST /generate_embeddings</code>, splits it into chunks, and generates vectors.</p>
+        <p class="card-sub">Uploads a document to <code>POST /generate_embeddings</code>, splits it into chunks, and stores 384-d vectors.</p>
 
         <div class="upload-zone">
           <input type="file" id="fileInput" accept=".txt,.csv,.pdf,.docx,.xlsx" />
           <div style="margin-top: 8px; font-size: 0.78rem; color: var(--muted);">
-            Recommended for demo: <code>.txt</code>, <code>.csv</code>, or <code>.pdf</code>
+            Sample PDF ready at <code>sample_docs/sample_ai_security_guide.pdf</code>
           </div>
         </div>
 
@@ -353,15 +205,49 @@
       </section>
     </div>
 
-    <!-- Card 3: Vector Store Inspector -->
+    <!-- Card 3: Semantic Search & Predictive Insights -->
     <section class="card">
       <h2>
-        <span>3. Stored Document Chunks &amp; Vectors (<code>langchain_pg_embedding</code>)</span>
+        <span>3. AI Embedding Search &amp; Predictions (<code>POST /query_predictions</code>)</span>
+        <button class="btn btn-purple" onclick="seedSampleData()">Load FinSight &amp; Student Sample Vectors</button>
+      </h2>
+      <p class="card-sub">Uses cosine similarity over stored document embeddings to retrieve relevant context and surface risk/trend predictions (User/Admin only).</p>
+
+      <div class="input-row">
+        <input class="text-input" id="queryInput" type="text" value="GST compliance mismatch audit risk" placeholder="Ask a question about uploaded PDFs, FinSight filings, or student records..." />
+        <button class="btn btn-primary" onclick="runPredictionQuery()">Search Embeddings &amp; Predict</button>
+      </div>
+      <div class="response-box" id="predictionOutput">Run a query above to see cosine similarity scores and predictive insights.</div>
+    </section>
+
+    <!-- Card 4: Cross-App RBAC Showcase -->
+    <section class="card">
+      <h2>
+        <span>4. Cross-App RBAC Enforcement (<code>GET /apps/records</code>)</span>
+        <span style="font-size: 0.8rem; color: var(--muted);">One auth service protecting multiple apps</span>
+      </h2>
+      <p class="card-sub">Demonstrates how FinSight (CA &amp; Compliance), College Portal, and School App enforce role-based access in real time.</p>
+
+      <div class="tab-row">
+        <button class="btn btn-outline" onclick="loadAppDomain('finsight')">FinSight (CA Compliance)</button>
+        <button class="btn btn-outline" onclick="loadAppDomain('college')">College Portal</button>
+        <button class="btn btn-outline" onclick="loadAppDomain('school')">School App</button>
+      </div>
+      <div id="domainNotice" style="color: var(--muted); font-size: 0.85rem; margin-bottom: 10px;">
+        Click any app above to test real-time role filtering (`guest` = 403, `user` = standard records, `admin` = all including confidential alerts).
+      </div>
+      <div class="domain-grid" id="domainRecords"></div>
+    </section>
+
+    <!-- Card 5: Vector Store Inspector -->
+    <section class="card">
+      <h2>
+        <span>5. Stored Document Chunks &amp; Vectors (<code>langchain_pg_embedding</code>)</span>
         <button class="btn btn-outline" onclick="loadEmbeddings()">Refresh Table</button>
       </h2>
       <p class="card-sub">Protected by RBAC (<code>GET /embeddings</code>) — requires <strong>User</strong> or <strong>Admin</strong> role.</p>
 
-      <div id="tableNotice" style="color: var(--muted); font-size: 0.86rem; margin-bottom: 10px;">
+      <div id="tableNotice" style="color: var(--muted); font-size: 0.85rem; margin-bottom: 10px;">
         Log in as User or Admin and click "Refresh Table" (or upload a file) to inspect stored chunks and vectors.
       </div>
 
@@ -386,6 +272,7 @@
   <script>
     let accessToken = null;
     let activeRole = null;
+    let activeApp = 'finsight';
 
     async function fetchHealth() {
       try {
@@ -402,9 +289,7 @@
       try {
         const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
         return JSON.parse(atob(base64));
-      } catch {
-        return {};
-      }
+      } catch { return {}; }
     }
 
     function updateAuthUI(username = null) {
@@ -424,8 +309,7 @@
       badge.className = `badge badge-${activeRole}`;
       badge.textContent = `Role: ${activeRole}`;
       label.textContent = `${username} (role = "${activeRole}")`;
-      const payload = decodeJwtPayload(accessToken);
-      jwtBox.textContent = `Decoded JWT Payload:\n${JSON.stringify(payload, null, 2)}`;
+      jwtBox.textContent = `Decoded JWT Payload:\n${JSON.stringify(decodeJwtPayload(accessToken), null, 2)}`;
     }
 
     async function loginDemo(username, password, btnEl) {
@@ -439,14 +323,12 @@
         body
       });
       const data = await res.json();
-      if (!res.ok) {
-        alert(data.detail || 'Login failed');
-        return;
-      }
+      if (!res.ok) { alert(data.detail || 'Login failed'); return; }
       accessToken = data.access_token;
       activeRole = data.role;
       updateAuthUI(username);
       loadEmbeddings();
+      loadAppDomain(activeApp);
     }
 
     function logoutDemo() {
@@ -457,38 +339,39 @@
       document.getElementById('tableNotice').textContent = 'Logged out (401 Unauthorized when calling protected routes).';
       document.getElementById('embeddingsBody').innerHTML =
         '<tr><td colspan="4" style="color: var(--muted);">Unauthenticated — log in as User or Admin to view records.</td></tr>';
+      document.getElementById('domainNotice').textContent = 'Logged out — click an app button to test 401 enforcement.';
+      document.getElementById('domainRecords').innerHTML = '';
+    }
+
+    async function checkVerifyApi() {
+      const box = document.getElementById('jwtPreview');
+      const headers = accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {};
+      const res = await fetch('/verify?required_role=user', { headers });
+      const data = await res.json();
+      box.textContent = `GET /verify?required_role=user -> HTTP ${res.status}\n` + JSON.stringify(data, null, 2);
     }
 
     function resetPipeline() {
-      ['p1', 'p2', 'p3', 'p4', 'p5'].forEach(id => {
-        document.getElementById(id).className = 'pipe-step';
-      });
+      ['p1', 'p2', 'p3', 'p4', 'p5'].forEach(id => document.getElementById(id).className = 'pipe-step');
     }
 
     async function uploadDocument() {
       const input = document.getElementById('fileInput');
       const box = document.getElementById('uploadResponse');
       resetPipeline();
-
       if (!input.files.length) {
         box.className = 'response-box err';
         box.textContent = 'Please choose a file (.txt, .csv, or .pdf) first.';
         return;
       }
-
       const formData = new FormData();
       formData.append('file', input.files[0]);
-
-      const headers = {};
-      if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
-
+      const headers = accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {};
       box.className = 'response-box';
       box.textContent = 'Processing document...';
-
       try {
         const res = await fetch('/generate_embeddings', { method: 'POST', headers, body: formData });
         const data = await res.json();
-
         if (res.status === 401) {
           document.getElementById('p1').classList.add('err');
           box.className = 'response-box err';
@@ -503,7 +386,6 @@
         } else {
           box.className = 'response-box err';
         }
-
         box.textContent = `HTTP ${res.status}\n` + JSON.stringify(data, null, 2);
       } catch (err) {
         box.className = 'response-box err';
@@ -511,28 +393,91 @@
       }
     }
 
+    async function seedSampleData() {
+      const out = document.getElementById('predictionOutput');
+      if (!accessToken) {
+        out.className = 'response-box err';
+        out.textContent = 'HTTP 401 — Log in as User or Admin first to ingest sample FinSight/Student records.';
+        return;
+      }
+      const sampleText = [
+        'FinSight Compliance Record FS-101: Q4 GSTR-3B GST reconciliation pending for Client A with Rs 48500 ITC mismatch and filing deadline delay risk.',
+        'FinSight Tax Audit FS-102: High-value cash ledger anomaly detected requiring Section 40A(3) review.',
+        'School Portal Record SCH-301: Class 10 remedial math tutoring predicted to raise pass rate by 18 percent for at-risk students.'
+      ].join('\n\n');
+      const formData = new FormData();
+      formData.append('file', new Blob([sampleText], { type: 'text/plain' }), 'finsight_and_school_sample.txt');
+      const res = await fetch('/generate_embeddings', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${accessToken}` },
+        body: formData
+      });
+      const data = await res.json();
+      out.className = res.ok ? 'response-box ok' : 'response-box err';
+      out.textContent = `Sample Ingestion HTTP ${res.status}:\n` + JSON.stringify(data, null, 2);
+      if (res.ok) loadEmbeddings();
+    }
+
+    async function runPredictionQuery() {
+      const out = document.getElementById('predictionOutput');
+      const query = document.getElementById('queryInput').value.trim();
+      const headers = { 'Content-Type': 'application/json' };
+      if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
+
+      const res = await fetch('/query_predictions', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ query, top_k: 3 })
+      });
+      const data = await res.json();
+      out.className = res.ok ? 'response-box ok' : 'response-box err';
+      out.textContent = `HTTP ${res.status}\n` + JSON.stringify(data, null, 2);
+    }
+
+    async function loadAppDomain(appName) {
+      activeApp = appName;
+      const notice = document.getElementById('domainNotice');
+      const grid = document.getElementById('domainRecords');
+      const headers = accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {};
+
+      const res = await fetch(`/apps/records?app_name=${encodeURIComponent(appName)}`, { headers });
+      const data = await res.json();
+      if (!res.ok) {
+        notice.textContent = `HTTP ${res.status} — ${data.detail}`;
+        grid.innerHTML = `<div class="domain-item" style="border-color: rgba(239,68,68,0.5); color:#fca5a5;">Blocked by RBAC (HTTP ${res.status}): ${escapeHtml(data.detail)}</div>`;
+        return;
+      }
+
+      notice.textContent = `App: ${data.app.toUpperCase()} | Role: ${data.role} | Visible: ${data.visible_count} | Hidden by RBAC: ${data.restricted_count}`;
+      grid.innerHTML = data.records.map(r => `
+        <div class="domain-item">
+          <div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:6px;">
+            <strong>${escapeHtml(r.id)}: ${escapeHtml(r.title)}</strong>
+            <span class="badge badge-${r.min_role}">${escapeHtml(r.min_role)}+</span>
+          </div>
+          <div style="font-size:0.8rem; color:#fcd34d; margin-bottom:4px;">Risk: ${escapeHtml(r.risk_level)}</div>
+          <div style="font-size:0.83rem; color:#cbd5e1;">${escapeHtml(r.summary)}</div>
+        </div>
+      `).join('');
+    }
+
     async function loadEmbeddings() {
       const notice = document.getElementById('tableNotice');
       const tbody = document.getElementById('embeddingsBody');
-      const headers = {};
-      if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
-
+      const headers = accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {};
       try {
         const res = await fetch('/embeddings', { headers });
         const data = await res.json();
-
         if (!res.ok) {
           notice.textContent = `Access denied (HTTP ${res.status}): ${data.detail}`;
           tbody.innerHTML = `<tr><td colspan="4" style="color: #fca5a5;">HTTP ${res.status} — ${data.detail}</td></tr>`;
           return;
         }
-
         notice.textContent = `Showing ${data.items.length} stored chunk(s) (Role: ${data.role}).`;
         if (!data.items.length) {
           tbody.innerHTML = '<tr><td colspan="4" style="color: var(--muted);">Database is empty. Upload a file above!</td></tr>';
           return;
         }
-
         tbody.innerHTML = data.items.map(item => `
           <tr>
             <td class="mono">doc #${item.document_id}<br/>eq #${item.equipment_id}</td>
@@ -547,10 +492,7 @@
     }
 
     function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
     fetchHealth();

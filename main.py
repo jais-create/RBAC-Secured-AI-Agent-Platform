@@ -18,9 +18,11 @@ from pathlib import Path
 from starlette.requests import Request
 from pgvector.sqlalchemy import Vector
 from pydantic import BaseModel
+from typing import Optional
 from dotenv import load_dotenv
 from datetime import datetime, timedelta, timezone
 import numpy as np
+import re
 import requests
 import secrets
 import random
@@ -42,12 +44,16 @@ app = FastAPI(
 logging.basicConfig(level=logging.DEBUG)
 logger = logging.getLogger(__name__)
 
-# CORS middleware settings
+# CORS middleware settings (allows external apps like FinSight, college/school portals to call this RBAC & AI service)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:8000",
         "http://127.0.0.1:8000",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
         "http://localhost:1213",
     ],
     allow_credentials=True,
@@ -80,15 +86,21 @@ async def add_error_handling(request: Request, call_next):
         )
 
 class LocalDemoEmbeddings:
-    """Deterministic local embeddings fallback when Ollama is not configured."""
+    """Deterministic 384-d n-gram feature-hashing embeddings for offline semantic search when Ollama is not configured."""
     def __init__(self, dim: int = 384):
         self.dim = dim
 
     def embed_query(self, text_value: str):
-        digest = hashlib.sha256(text_value.encode("utf-8")).digest()
-        seed = int.from_bytes(digest[:8], "big")
-        rng = np.random.default_rng(seed)
-        vec = rng.normal(size=self.dim)
+        tokens = re.findall(r"[a-z0-9]+", (text_value or "").lower())
+        if not tokens:
+            return [0.0] * self.dim
+        vec = np.zeros(self.dim, dtype=np.float64)
+        features = list(tokens) + [f"{tokens[i]}_{tokens[i+1]}" for i in range(len(tokens) - 1)]
+        for feat in features:
+            digest = hashlib.sha256(feat.encode("utf-8")).digest()
+            idx = int.from_bytes(digest[:4], "big") % self.dim
+            sign = 1.0 if (digest[4] & 1) == 0 else -1.0
+            vec[idx] += sign
         norm = np.linalg.norm(vec)
         return (vec / norm if norm > 0 else vec).tolist()
 
@@ -278,6 +290,117 @@ class EmbeddingResponse(BaseModel):
     equipment_id: int
     database_backend: str
 
+class QueryPredictionRequest(BaseModel):
+    query: str
+    top_k: int = 3
+    app_scope: Optional[str] = None
+
+# Domain datasets demonstrating cross-app RBAC (FinSight, College Portal, School Portal)
+APP_DOMAIN_RECORDS = {
+    "finsight": [
+        {
+            "id": "FS-101",
+            "title": "Q4 GST Compliance Filing - Client A",
+            "min_role": "user",
+            "risk_level": "Medium",
+            "summary": "GSTR-3B reconciliation pending for 2 vendor invoices (₹48,500 ITC mismatch). Predicted delay risk if unresolved before 20th.",
+        },
+        {
+            "id": "FS-102",
+            "title": "Tax Audit Anomaly - High-Value Cash Ledger",
+            "min_role": "admin",
+            "risk_level": "High",
+            "summary": "Confidential partner-only alert: 3 cash vouchers above statutory threshold flagged for Section 40A(3) review.",
+        },
+        {
+            "id": "FS-103",
+            "title": "TDS Return Forecast - FY Quarter",
+            "min_role": "user",
+            "risk_level": "Low",
+            "summary": "94% on-time compliance trend; predicted zero late-fee exposure based on current challan velocity.",
+        },
+    ],
+    "college": [
+        {
+            "id": "COL-201",
+            "title": "B.Tech AI & DS - Semester Attendance & GPA",
+            "min_role": "user",
+            "risk_level": "Low",
+            "summary": "Faculty view: 88% cohort attendance; predicted 92% placement readiness for top-quartile students.",
+        },
+        {
+            "id": "COL-202",
+            "title": "Scholarship & Fee Waiver Audit (Confidential)",
+            "min_role": "admin",
+            "risk_level": "Medium",
+            "summary": "Admin/Dean only: 4 scholarship applications flagged for income-certificate re-verification.",
+        },
+    ],
+    "school": [
+        {
+            "id": "SCH-301",
+            "title": "Class 10 Math & Science Progress Trend",
+            "min_role": "user",
+            "risk_level": "Medium",
+            "summary": "Teacher view: 6 students dropped >12% in practice tests; remedial tutoring predicted to raise pass rate by +18%.",
+        },
+        {
+            "id": "SCH-302",
+            "title": "Student Safeguarding & Parent Escalation Log",
+            "min_role": "admin",
+            "risk_level": "High",
+            "summary": "Principal-only restricted record: 2 chronic-absence alerts requiring counselor follow-up.",
+        },
+    ],
+}
+
+def _build_prediction_summary(query: str, matches: list) -> dict:
+    if not matches:
+        return {
+            "prediction": "No matching embedded documents found yet. Upload a file or load sample domain data first.",
+            "risk_signal": "Unknown",
+            "confidence": 0.0,
+        }
+    combined_text = " ".join(m["text_preview"].lower() for m in matches)
+    high_terms = ["anomaly", "overdue", "high", "violation", "blocked", "escalation", "mismatch", "chronic", "drop"]
+    med_terms = ["pending", "review", "remedial", "delay", "flag", "audit", "warning"]
+    pos_terms = ["compliant", "on-time", "ready", "allowed", "success", "94%", "92%"]
+
+    high_hits = sum(1 for t in high_terms if t in combined_text)
+    med_hits = sum(1 for t in med_terms if t in combined_text)
+    pos_hits = sum(1 for t in pos_terms if t in combined_text)
+    top_sim = matches[0]["similarity"]
+
+    if high_hits > 0:
+        risk_signal = "High Attention / Action Needed"
+        prediction = (
+            f"Based on top {len(matches)} embedded chunk(s) (best similarity {top_sim:.2f}), "
+            "anomalies or risk indicators were detected—prioritize compliance/audit review before deadline."
+        )
+    elif med_hits > 0:
+        risk_signal = "Moderate / Monitor"
+        prediction = (
+            f"Based on top {len(matches)} embedded chunk(s) (best similarity {top_sim:.2f}), "
+            "pending or moderate-risk items exist—timely follow-up is predicted to prevent escalation."
+        )
+    elif pos_hits > 0:
+        risk_signal = "Low / Positive Trend"
+        prediction = (
+            f"Based on top {len(matches)} embedded chunk(s) (best similarity {top_sim:.2f}), "
+            "indicators show healthy compliance and positive trajectory."
+        )
+    else:
+        risk_signal = "Informational"
+        prediction = (
+            f"Matched {len(matches)} relevant document chunk(s) for '{query}' (top cosine similarity {top_sim:.2f}). "
+            "In full production RAG, these chunks are sent to the LLM for final synthesis."
+        )
+    return {
+        "prediction": prediction,
+        "risk_signal": risk_signal,
+        "confidence": round(max(0.0, min(1.0, top_sim)), 4),
+    }
+
 @app.get("/", response_class=HTMLResponse)
 def serve_ui():
     index_path = Path(__file__).parent / "static" / "index.html"
@@ -319,6 +442,103 @@ def list_embeddings(limit: int = 20, token: str = Depends(oauth2_scheme)):
                 "vector_preview": f"[{preview}, ...] ({len(vec)} dims)",
             })
         return {"role": user_role, "items": items}
+    finally:
+        db.close()
+
+@app.get("/verify")
+def verify_access(required_role: str = "user", token: str = Depends(oauth2_scheme)):
+    """Reusable RBAC verification endpoint any external app (FinSight, College, School) can call."""
+    token_payload = verify_token(token)
+    user_role = get_user_role(token_payload)
+    allowed = has_permission(user_role, required_role)
+    if not allowed:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Access denied: role '{user_role}' lacks '{required_role}' permission",
+        )
+    return {
+        "authenticated": True,
+        "subject": token_payload.get("sub", "unknown"),
+        "role": user_role,
+        "required_role": required_role,
+        "allowed": True,
+    }
+
+@app.get("/apps/records")
+def get_app_domain_records(app_name: str = "finsight", token: str = Depends(oauth2_scheme)):
+    """Real-time RBAC filtering across multiple app domains (finsight, college, school)."""
+    token_payload = verify_token(token)
+    user_role = get_user_role(token_payload)
+    if not has_permission(user_role, "user"):
+        raise HTTPException(
+            status_code=403,
+            detail=f"RBAC blocked '{user_role}' from accessing {app_name} records",
+        )
+
+    key = app_name.lower().strip()
+    if key not in APP_DOMAIN_RECORDS:
+        raise HTTPException(status_code=400, detail="Unknown app_name. Choose finsight, college, or school.")
+
+    visible_records = [
+        rec for rec in APP_DOMAIN_RECORDS[key]
+        if has_permission(user_role, rec["min_role"])
+    ]
+    restricted_count = len(APP_DOMAIN_RECORDS[key]) - len(visible_records)
+    return {
+        "app": key,
+        "role": user_role,
+        "visible_count": len(visible_records),
+        "restricted_count": restricted_count,
+        "records": visible_records,
+    }
+
+@app.post("/query_predictions")
+def query_embeddings_and_predict(req: QueryPredictionRequest, token: str = Depends(oauth2_scheme)):
+    """Semantic cosine-similarity search over stored embeddings + grounded risk/trend prediction."""
+    token_payload = verify_token(token)
+    user_role = get_user_role(token_payload)
+    if not has_permission(user_role, "user"):
+        raise HTTPException(status_code=403, detail="Insufficient permissions to query AI embeddings")
+
+    query_text = (req.query or "").strip()
+    if not query_text:
+        raise HTTPException(status_code=400, detail="Query text cannot be empty")
+
+    q_vec = np.array(embeddings.embed_query(query_text), dtype=np.float64)
+    q_norm = np.linalg.norm(q_vec)
+
+    db = SessionLocal()
+    try:
+        rows = db.query(LangchainPgEmbedding).all()
+        scored = []
+        for row in rows:
+            meta = row.file_metadata or {}
+            if req.app_scope and meta.get("app_scope") and meta.get("app_scope") != req.app_scope:
+                continue
+            raw_vec = row.embedding if isinstance(row.embedding, list) else json.loads(row.embedding or "[]")
+            if not raw_vec or len(raw_vec) != len(q_vec):
+                continue
+            d_vec = np.array(raw_vec, dtype=np.float64)
+            d_norm = np.linalg.norm(d_vec)
+            sim = float(np.dot(q_vec, d_vec) / (q_norm * d_norm)) if (q_norm > 0 and d_norm > 0) else 0.0
+            text_val = row.pageContent or ""
+            scored.append({
+                "document_id": row.document_id,
+                "similarity": round(sim, 4),
+                "metadata": meta,
+                "text_preview": text_val[:260] + ("..." if len(text_val) > 260 else ""),
+            })
+
+        scored.sort(key=lambda x: x["similarity"], reverse=True)
+        top_matches = scored[: max(1, min(req.top_k, 10))]
+        insight = _build_prediction_summary(query_text, top_matches)
+        return {
+            "role": user_role,
+            "query": query_text,
+            "total_vectors_searched": len(scored),
+            "matches": top_matches,
+            "insight": insight,
+        }
     finally:
         db.close()
 

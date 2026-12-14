@@ -18,7 +18,8 @@ from pathlib import Path
 from starlette.requests import Request
 from pgvector.sqlalchemy import Vector
 from pydantic import BaseModel
-from typing import Optional
+from typing import Optional, List, Dict, Any
+import base64
 from dotenv import load_dotenv
 from datetime import datetime, timedelta, timezone
 import numpy as np
@@ -208,8 +209,8 @@ def process_csv(file):
 def process_xlsx(file):
     return _load_temp_file(file, ".xlsx", UnstructuredExcelLoader)
 
-# Text splitting and embedding functions
-def split_text(docs, chunk_size=3000, overlap=300):
+# Text splitting and embedding functions (small chunks so 1-page docs produce multiple embedded vectors)
+def split_text(docs, chunk_size=350, overlap=60):
     text_splitter = RecursiveCharacterTextSplitter(chunk_size=chunk_size, chunk_overlap=overlap)
     chunks = []
     for doc in docs:
@@ -289,6 +290,13 @@ class EmbeddingResponse(BaseModel):
     document_id: int
     equipment_id: int
     database_backend: str
+    chunk_previews: List[Dict[str, Any]] = []
+
+class ExtractDocumentRequest(BaseModel):
+    name: str
+    mimeType: Optional[str] = "application/pdf"
+    base64Data: Optional[str] = None
+    textContent: Optional[str] = None
 
 class QueryPredictionRequest(BaseModel):
     query: str
@@ -558,6 +566,197 @@ def login_for_demo_token(form_data: OAuth2PasswordRequestForm = Depends()):
     access_token = jwt.encode(payload, DEMO_JWT_SECRET, algorithm="HS256")
     return {"access_token": access_token, "token_type": "bearer", "role": role}
 
+def _parse_inr_number(raw: str) -> Optional[float]:
+    if not raw:
+        return None
+    cleaned = re.sub(r"[^\d.]", "", raw)
+    try:
+        return float(cleaned) if cleaned else None
+    except ValueError:
+        return None
+
+def _extract_structured_fields(filename: str, full_text: str) -> Dict[str, Any]:
+    lines = [ln.strip() for ln in full_text.splitlines() if ln.strip()]
+    upper = full_text.upper()
+
+    gstin_match = re.search(r"\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b", upper)
+    pan_match = re.search(r"\b[A-Z]{5}\d{4}[A-Z]\b", upper)
+    email_match = re.search(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", full_text)
+    phone_match = re.search(r"(?:\+91[\s-]?)?[6-9]\d{9}\b", full_text)
+    date_match = re.search(
+        r"\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4})\b",
+        full_text,
+    )
+    inv_match = re.search(
+        r"(?:invoice\s*(?:no|number|#)|inv\s*no|ref(?:erence)?\s*(?:no|#)|bill\s*no)[:\s#-]*([A-Za-z0-9/_-]+)",
+        full_text,
+        re.IGNORECASE,
+    )
+    period_match = re.search(
+        r"(?:period|fy|month|quarter)[:\s-]*([A-Za-z0-9\s/-]{3,28})",
+        full_text,
+        re.IGNORECASE,
+    )
+
+    def find_amount(patterns):
+        for pat in patterns:
+            m = re.search(pat, full_text, re.IGNORECASE)
+            if m:
+                val = _parse_inr_number(m.group(1))
+                if val is not None:
+                    return val
+        return None
+
+    taxable = find_amount([r"taxable\s*(?:value|amount|total)[:\s₹INRRs.]*([\d,]+(?:\.\d+)?)"])
+    cgst = find_amount([r"cgst(?:\s*@?\s*\d+%)?[:\s₹INRRs.]*([\d,]+(?:\.\d+)?)"])
+    sgst = find_amount([r"sgst(?:\s*@?\s*\d+%)?[:\s₹INRRs.]*([\d,]+(?:\.\d+)?)"])
+    igst = find_amount([r"igst(?:\s*@?\s*\d+%)?[:\s₹INRRs.]*([\d,]+(?:\.\d+)?)"])
+    total = find_amount([
+        r"(?:grand\s*total|total\s*amount|invoice\s*total|closing\s*balance|net\s*payable|total)[:\s₹INRRs.]*([\d,]+(?:\.\d+)?)"
+    ])
+    gst_amount = None
+    if any(v is not None for v in (cgst, sgst, igst)):
+        gst_amount = round((cgst or 0.0) + (sgst or 0.0) + (igst or 0.0), 2)
+
+    lower = full_text.lower()
+    if "bank statement" in lower or "opening balance" in lower or "ifsc" in lower:
+        category = "Bank Statements"
+    elif "pan" in lower and "income tax department" in lower:
+        category = "PAN Card"
+    elif "gst registration" in lower or "form gst reg" in lower:
+        category = "GST Registration Certificate"
+    elif "purchase" in lower:
+        category = "Purchase Invoices"
+    elif "audit" in lower:
+        category = "Audit Reports"
+    elif "balance sheet" in lower:
+        category = "Balance Sheets"
+    elif "tds" in lower or "form 16" in lower:
+        category = "TDS Certificates"
+    elif "invoice" in lower or "gstin" in lower or "tax" in lower:
+        category = "Sales Invoices"
+    else:
+        category = "Other Financial Documents"
+
+    party_name = "Not found in document"
+    counterparty = "Not found in document"
+    for ln in lines[:12]:
+        m_sup = re.match(r"^(?:supplier|issuer|from|seller|account\s*holder|name|party)[:\s-]+(.+)$", ln, re.IGNORECASE)
+        if m_sup and party_name == "Not found in document":
+            party_name = m_sup.group(1).strip()
+            continue
+        m_rec = re.match(r"^(?:recipient|buyer|billed\s*to|customer|to|client)[:\s-]+(.+)$", ln, re.IGNORECASE)
+        if m_rec and counterparty == "Not found in document":
+            counterparty = m_rec.group(1).strip()
+    if party_name == "Not found in document" and lines:
+        party_name = lines[0][:120]
+
+    anomalies = []
+    if taxable is not None and total is not None and gst_amount is not None:
+        expected = round(taxable + gst_amount, 2)
+        if abs(expected - total) > 1.0:
+            anomalies.append(
+                f"Arithmetic variance: Taxable ({taxable}) + GST ({gst_amount}) = {expected}, differs from Total ({total})."
+            )
+
+    inferred_type = "Private Limited"
+    if "llp" in lower:
+        inferred_type = "LLP"
+    elif "proprietor" in lower:
+        inferred_type = "Proprietorship"
+    elif "partnership" in lower:
+        inferred_type = "Partnership"
+
+    verbatim_lines = lines[:25]
+    briefing_preview = " ".join(lines[:6])[:420]
+    return {
+        "documentTitle": lines[0][:120] if lines else filename,
+        "detectedCategory": category,
+        "partyName": party_name,
+        "counterpartyName": counterparty,
+        "inferredEntityType": inferred_type,
+        "pan": pan_match.group(0) if pan_match else "Not found in document",
+        "gstin": gstin_match.group(0) if gstin_match else "Not found in document",
+        "email": email_match.group(0) if email_match else "Not found in document",
+        "phone": phone_match.group(0) if phone_match else "Not found in document",
+        "address": "Not found in document",
+        "city": "Not found in document",
+        "state": "Not found in document",
+        "pinCode": "Not found in document",
+        "invoiceOrRefNo": inv_match.group(1).strip() if inv_match else "Not found in document",
+        "documentDate": date_match.group(0) if date_match else "Not found in document",
+        "period": period_match.group(1).strip() if period_match else "Not found in document",
+        "taxableValue": taxable,
+        "cgst": cgst,
+        "sgst": sgst,
+        "igst": igst,
+        "gstAmount": gst_amount,
+        "totalAmount": total,
+        "verbatimLineItems": verbatim_lines,
+        "anomaliesDetected": anomalies,
+        "executiveBriefing": (
+            f"Verbatim extraction from {filename} ({len(lines)} lines, {len(full_text)} chars): {briefing_preview}"
+        ),
+    }
+
+@app.post("/extract_document")
+def extract_and_embed_document(req: ExtractDocumentRequest):
+    """Extract verbatim text & structured fields from uploaded FinSight documents, chunk them, and store embeddings."""
+    ext = req.name.split(".")[-1].lower() if "." in req.name else "txt"
+    full_text = ""
+
+    if req.textContent and req.textContent.strip():
+        full_text = req.textContent
+    elif req.base64Data:
+        clean_b64 = re.sub(r"^data:[^;]+;base64,", "", req.base64Data.strip(), flags=re.IGNORECASE)
+        raw_bytes = base64.b64decode(clean_b64)
+        if ext == "pdf":
+            docs = process_pdf(raw_bytes)
+            full_text = "\n".join(d.page_content for d in docs)
+        elif ext == "csv":
+            docs = process_csv(raw_bytes)
+            full_text = "\n".join(d.page_content for d in docs)
+        elif ext in ("txt", "json", "md", "log"):
+            full_text = raw_bytes.decode("utf-8", errors="replace")
+        else:
+            full_text = (
+                f"Uploaded binary file: {req.name} ({len(raw_bytes)} bytes, MIME: {req.mimeType}). "
+                "For image OCR without Gemini API key, add GEMINI_API_KEY in FinSight .env or upload PDF/TXT/CSV."
+            )
+    else:
+        raise HTTPException(status_code=400, detail="Either textContent or base64Data must be provided.")
+
+    if not full_text.strip():
+        full_text = f"No extractable text layer found in {req.name} (scanned image PDF without OCR text layer)."
+
+    splitter = RecursiveCharacterTextSplitter(chunk_size=350, chunk_overlap=60)
+    text_chunks = splitter.split_text(full_text) or [full_text]
+    embeddings_list = create_embeddings(text_chunks, embeddings)
+
+    document_id, equipment_id = random.randint(1, 10000), random.randint(1, 10000)
+    metadata = {"source": "finsight-scanner", "blobType": ext, "filename": req.name}
+    insert_embeddings(text_chunks, embeddings_list, document_id, equipment_id, metadata)
+
+    chunk_previews = [
+        {
+            "chunk_index": idx + 1,
+            "chars": len(chunk),
+            "text": chunk,
+            "vector_preview": [round(v, 4) for v in vec[:6]],
+            "vector_dim": len(vec),
+        }
+        for idx, (chunk, vec) in enumerate(zip(text_chunks, embeddings_list))
+    ]
+    extracted = _extract_structured_fields(req.name, full_text)
+    return {
+        "extracted": extracted,
+        "fullText": full_text,
+        "chunks": chunk_previews,
+        "chunks_stored": len(text_chunks),
+        "document_id": document_id,
+        "modelUsed": "local-langchain-extractor+embeddings",
+    }
+
 @app.post("/generate_embeddings", response_model=EmbeddingResponse)
 async def generate_embeddings(file: UploadFile = File(...), token: str = Depends(oauth2_scheme)):
     try:
@@ -586,6 +785,16 @@ async def generate_embeddings(file: UploadFile = File(...), token: str = Depends
         metadata = {"source": "blob", "blobType": file_extension, "filename": file.filename}
 
         insert_embeddings(text_chunks, embeddings_list, document_id, equipment_id, metadata)
+        chunk_previews = [
+            {
+                "chunk_index": idx + 1,
+                "chars": len(chunk),
+                "text": chunk,
+                "vector_preview": [round(v, 4) for v in vec[:6]],
+                "vector_dim": len(vec),
+            }
+            for idx, (chunk, vec) in enumerate(zip(text_chunks, embeddings_list))
+        ]
         return EmbeddingResponse(
             message="Embeddings created and stored successfully!",
             role=user_role,
@@ -593,6 +802,7 @@ async def generate_embeddings(file: UploadFile = File(...), token: str = Depends
             document_id=document_id,
             equipment_id=equipment_id,
             database_backend="postgresql+pgvector" if IS_POSTGRES else "sqlite-demo",
+            chunk_previews=chunk_previews,
         )
 
     except HTTPException as he:

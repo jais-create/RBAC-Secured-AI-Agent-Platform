@@ -20,6 +20,7 @@ from pgvector.sqlalchemy import Vector
 from pydantic import BaseModel
 from typing import Optional, List, Dict, Any
 import base64
+import subprocess
 from dotenv import load_dotenv
 from datetime import datetime, timedelta, timezone
 import numpy as np
@@ -209,8 +210,50 @@ def process_csv(file):
 def process_xlsx(file):
     return _load_temp_file(file, ".xlsx", UnstructuredExcelLoader)
 
-# Text splitting and embedding functions (small chunks so 1-page docs produce multiple embedded vectors)
-def split_text(docs, chunk_size=350, overlap=60):
+def ocr_image_bytes(file_bytes: bytes, suffix: str = ".png") -> str:
+    """Extract text locally from PNG/JPG/WEBP images using Windows built-in WinRT OCR."""
+    fd, temp_path = tempfile.mkstemp(suffix=suffix)
+    os.close(fd)
+    try:
+        with open(temp_path, "wb") as f:
+            f.write(file_bytes)
+        ps_cmd = (
+            f"$imgPath = '{temp_path.replace(chr(39), chr(39)*2)}'; "
+            "Add-Type -AssemblyName System.Runtime.WindowsRuntime; "
+            "[Windows.Storage.StorageFile, Windows.Storage, ContentType=WindowsRuntime] | Out-Null; "
+            "[Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics, ContentType=WindowsRuntime] | Out-Null; "
+            "[Windows.Media.Ocr.OcrEngine, Windows.Media, ContentType=WindowsRuntime] | Out-Null; "
+            "$asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]; "
+            "function Await($op, $resType) { $t = $asTask.MakeGenericMethod($resType).Invoke($null, @($op)); $t.Wait(-1) | Out-Null; return $t.Result }; "
+            "$file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($imgPath)) ([Windows.Storage.StorageFile]); "
+            "$stream = Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream]); "
+            "$decoder = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder]); "
+            "$bitmap = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap]); "
+            "$engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages(); "
+            "$ocr = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult]); "
+            "$ocr.Lines | ForEach-Object { $_.Text }"
+        )
+        res = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", ps_cmd],
+            capture_output=True,
+            text=True,
+            timeout=25,
+        )
+        return (res.stdout or "").strip()
+    except Exception as exc:
+        logger.warning(f"Local WinOCR failed: {exc}")
+        return ""
+    finally:
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
+
+def process_image(file, suffix=".png"):
+    from langchain_core.documents import Document
+    text_val = ocr_image_bytes(file, suffix=suffix)
+    return [Document(page_content=text_val or "No readable text detected in image.")]
+
+# Text splitting and embedding functions (small chunks so short docs & invoices split into multiple embedded vectors)
+def split_text(docs, chunk_size=180, overlap=35):
     text_splitter = RecursiveCharacterTextSplitter(chunk_size=chunk_size, chunk_overlap=overlap)
     chunks = []
     for doc in docs:
@@ -607,16 +650,24 @@ def _extract_structured_fields(filename: str, full_text: str) -> Dict[str, Any]:
                     return val
         return None
 
-    taxable = find_amount([r"taxable\s*(?:value|amount|total)[:\s₹INRRs.]*([\d,]+(?:\.\d+)?)"])
-    cgst = find_amount([r"cgst(?:\s*@?\s*\d+%)?[:\s₹INRRs.]*([\d,]+(?:\.\d+)?)"])
-    sgst = find_amount([r"sgst(?:\s*@?\s*\d+%)?[:\s₹INRRs.]*([\d,]+(?:\.\d+)?)"])
-    igst = find_amount([r"igst(?:\s*@?\s*\d+%)?[:\s₹INRRs.]*([\d,]+(?:\.\d+)?)"])
+    taxable = find_amount([
+        r"(?:stated\s+)?taxable\s*(?:value|amount|total)[\s:'=-₹INRRs.]*([\d,]+(?:\.\d+)?)"
+    ])
+    cgst = find_amount([r"(?:stated\s+)?cgst(?:\s*\([^)]*\)|\s*@?\s*\d+%)?[\s:'=-₹INRRs.]*([\d,]+(?:\.\d+)?)"])
+    sgst = find_amount([r"(?:stated\s+)?sgst(?:\s*\([^)]*\)|\s*@?\s*\d+%)?[\s:'=-₹INRRs.]*([\d,]+(?:\.\d+)?)"])
+    igst = find_amount([r"(?:stated\s+)?igst(?:\s*\([^)]*\)|\s*@?\s*\d+%)?[\s:'=-₹INRRs.]*([\d,]+(?:\.\d+)?)"])
     total = find_amount([
-        r"(?:grand\s*total|total\s*amount|invoice\s*total|closing\s*balance|net\s*payable|total)[:\s₹INRRs.]*([\d,]+(?:\.\d+)?)"
+        r"(?:invoice\s*printed\s*grand\s*total|printed\s*grand\s*total|grand\s*total|total\s*amount|invoice\s*total|closing\s*balance|net\s*payable)[\s:'=-₹INRRs.]*([\d,]+(?:\.\d+)?)"
     ])
     gst_amount = None
     if any(v is not None for v in (cgst, sgst, igst)):
         gst_amount = round((cgst or 0.0) + (sgst or 0.0) + (igst or 0.0), 2)
+
+    if not gstin_match:
+        gstin_fallback = re.search(r"gstin[:.\s'\-]+([A-Z0-9][A-Z0-9\s]{12,18})", upper)
+        gstin_val = re.sub(r"\s+", "", gstin_fallback.group(1))[:15] if gstin_fallback else "Not found in document"
+    else:
+        gstin_val = gstin_match.group(0)
 
     lower = full_text.lower()
     if "bank statement" in lower or "opening balance" in lower or "ifsc" in lower:
@@ -640,12 +691,12 @@ def _extract_structured_fields(filename: str, full_text: str) -> Dict[str, Any]:
 
     party_name = "Not found in document"
     counterparty = "Not found in document"
-    for ln in lines[:12]:
-        m_sup = re.match(r"^(?:supplier|issuer|from|seller|account\s*holder|name|party)[:\s-]+(.+)$", ln, re.IGNORECASE)
+    for ln in lines[:15]:
+        m_sup = re.match(r"^(?:vendor|supplier|issuer|from|seller|account\s*holder|name|party)[:\s-]+(.+)$", ln, re.IGNORECASE)
         if m_sup and party_name == "Not found in document":
             party_name = m_sup.group(1).strip()
             continue
-        m_rec = re.match(r"^(?:recipient|buyer|billed\s*to|customer|to|client)[:\s-]+(.+)$", ln, re.IGNORECASE)
+        m_rec = re.match(r"^(?:recipient|buyer|billed\s*to|bill\s*to|customer|to|client)[:\s-]+(.+)$", ln, re.IGNORECASE)
         if m_rec and counterparty == "Not found in document":
             counterparty = m_rec.group(1).strip()
     if party_name == "Not found in document" and lines:
@@ -676,7 +727,7 @@ def _extract_structured_fields(filename: str, full_text: str) -> Dict[str, Any]:
         "counterpartyName": counterparty,
         "inferredEntityType": inferred_type,
         "pan": pan_match.group(0) if pan_match else "Not found in document",
-        "gstin": gstin_match.group(0) if gstin_match else "Not found in document",
+        "gstin": gstin_val,
         "email": email_match.group(0) if email_match else "Not found in document",
         "phone": phone_match.group(0) if phone_match else "Not found in document",
         "address": "Not found in document",
@@ -718,10 +769,15 @@ def extract_and_embed_document(req: ExtractDocumentRequest):
             full_text = "\n".join(d.page_content for d in docs)
         elif ext in ("txt", "json", "md", "log"):
             full_text = raw_bytes.decode("utf-8", errors="replace")
+        elif ext in ("png", "jpg", "jpeg", "webp", "bmp", "gif", "tif", "tiff"):
+            full_text = ocr_image_bytes(raw_bytes, suffix=f".{ext}")
+            if not full_text:
+                full_text = (
+                    f"Image OCR read 0 text lines from {req.name}. Ensure the text is clear or configure GEMINI_API_KEY."
+                )
         else:
             full_text = (
-                f"Uploaded binary file: {req.name} ({len(raw_bytes)} bytes, MIME: {req.mimeType}). "
-                "For image OCR without Gemini API key, add GEMINI_API_KEY in FinSight .env or upload PDF/TXT/CSV."
+                f"Uploaded binary file: {req.name} ({len(raw_bytes)} bytes, MIME: {req.mimeType})."
             )
     else:
         raise HTTPException(status_code=400, detail="Either textContent or base64Data must be provided.")
@@ -729,7 +785,7 @@ def extract_and_embed_document(req: ExtractDocumentRequest):
     if not full_text.strip():
         full_text = f"No extractable text layer found in {req.name} (scanned image PDF without OCR text layer)."
 
-    splitter = RecursiveCharacterTextSplitter(chunk_size=350, chunk_overlap=60)
+    splitter = RecursiveCharacterTextSplitter(chunk_size=180, chunk_overlap=35)
     text_chunks = splitter.split_text(full_text) or [full_text]
     embeddings_list = create_embeddings(text_chunks, embeddings)
 
@@ -773,7 +829,17 @@ async def generate_embeddings(file: UploadFile = File(...), token: str = Depends
         file_extension = file.filename.split('.')[-1].lower()
         file_content = await file.read()
 
-        processors = {"pdf": process_pdf, "docx": process_docx, "txt": process_txt, "csv": process_csv, "xlsx": process_xlsx}
+        processors = {
+            "pdf": process_pdf,
+            "docx": process_docx,
+            "txt": process_txt,
+            "csv": process_csv,
+            "xlsx": process_xlsx,
+            "png": lambda b: process_image(b, ".png"),
+            "jpg": lambda b: process_image(b, ".jpg"),
+            "jpeg": lambda b: process_image(b, ".jpeg"),
+            "webp": lambda b: process_image(b, ".webp"),
+        }
         if file_extension not in processors:
             raise HTTPException(status_code=400, detail="Unsupported file type")
 
